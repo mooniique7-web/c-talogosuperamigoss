@@ -15,7 +15,7 @@ header{padding:14px 12px 8px;text-align:center;background:radial-gradient(circle
 .seg{display:flex;max-width:320px;margin:10px auto 0;border:2px solid #444;border-radius:99px;overflow:hidden}
 .seg button{flex:1;border:0;padding:9px;font-weight:700;background:transparent;color:#fff;font-size:15px}
 .seg button.on{background:var(--y);color:#000}
-main{max-width:1100px;margin:0 auto;padding:10px 12px 40px}
+main{max-width:1100px;margin:0 auto;padding:10px 12px 90px}
 .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
 @media(min-width:700px){.grid.cats{grid-template-columns:repeat(4,1fr)}.grid.ph{grid-template-columns:repeat(3,1fr)}}
 @media(min-width:1000px){.grid.ph{grid-template-columns:repeat(4,1fr)}}
@@ -57,28 +57,35 @@ select,input[type=text],input[type=password]{padding:8px 10px;border-radius:10px
 .tipo small{font:700 13px sans-serif;font-style:normal;text-transform:none}.t0{background:var(--y);color:#000}.t1{background:var(--p);color:#fff}.t2{background:var(--o);color:#000}
 .fold{background:#fff;color:#111;border-radius:14px;overflow:hidden;cursor:pointer;position:relative;box-shadow:0 2px 6px #0006;border:3px solid var(--y)}
 .fold img{width:100%;aspect-ratio:1;object-fit:cover;display:block}.fold .ico{aspect-ratio:1;display:grid;place-items:center;font-size:50px;background:#ddd}.fold .n{text-align:center;padding:7px 4px;font-weight:800}
+#cb{position:fixed;left:0;right:0;bottom:env(safe-area-inset-bottom,0px);padding:10px 12px;z-index:40;display:flex;justify-content:center;pointer-events:none}
+.cbtn{pointer-events:auto;background:var(--p);color:#fff;border:3px solid var(--y);border-radius:99px;padding:13px 24px;font:800 17px "Trebuchet MS",sans-serif;box-shadow:0 4px 14px #000a}
+.ord{background:var(--o);color:#111;padding:10px 14px;border-radius:18px 18px 0 0;max-height:42vh;overflow:auto}
+.sz{display:flex;justify-content:space-between;align-items:center;padding:4px 0}.sz b{font-size:18px}.sz span{display:flex;align-items:center;gap:10px}
+.sz button{width:34px;height:34px;border-radius:50%;border:2px solid #000;background:var(--y);font-size:20px;font-weight:900}.sz em{min-width:26px;text-align:center;font-style:normal;font-weight:800;font-size:18px}
+.oi{display:flex;gap:10px;align-items:center;margin:6px 0}.oi img{width:64px;height:64px;object-fit:cover;border-radius:8px}
+.done{opacity:.6}
 .empty{text-align:center;opacity:.7;padding:30px}
 </style></head><body>
 <header><span class="logo" onclick="go(null)">SUPER<br>AMIGOS!</span>
-<div class="seg"><button id="bc">👤 Cliente</button><button id="bf">🔒 Funcionário</button></div></header>
+<div class="seg"><button id="bc">👤 Cliente</button><button id="bf">🔒 Funcionário</button></div></header><div id="tabs"></div>
 <main id="app"><div class="empty">Carregando…</div></main>
-<div id="ov"></div>
+<div id="cb"></div><div id="ov"></div>
 <script>
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let sb,staff=false,cats=[],models=[],cat=null,F={sort:"az",av:"all"},ready=false,tp=null,sf=null,__t=[],__s=[];
+let sb,staff=false,cats=[],models=[],cat=null,F={sort:"az",av:"all"},ready=false,tp=null,sf=null,__t=[],__s=[],tab="fotos",cart=[],orders=[],OF="novo",Q=[];const ls=k=>{try{return localStorage.getItem(k)||""}catch(e){return""}};try{cart=JSON.parse(ls("cart")||"[]")}catch(e){}
 const url=p=>sb.storage.from("fotos").getPublicUrl(p).data.publicUrl;
 const sortFns={az:(a,b)=>a.name.localeCompare(b.name,"pt"),za:(a,b)=>b.name.localeCompare(a.name,"pt"),new:(a,b)=>(b.created||0)-(a.created||0),old:(a,b)=>(a.created||0)-(b.created||0)};
 const fail=e=>alert("Erro: "+(e?.message||e));
 async function up(f){const ext=(f.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"");const p=Date.now()+"-"+Math.random().toString(36).slice(2,8)+"."+ext;const {error}=await sb.storage.from("fotos").upload(p,f,{contentType:f.type,cacheControl:"31536000"});if(error)throw error;return p}
-async function load(){const [c,m]=await Promise.all([sb.from("cats").select("*"),sb.from("models").select("*")]);if(c.error||m.error)return fail(c.error||m.error);cats=c.data;models=m.data;ready=true;render()}
+async function load(){const [c,m]=await Promise.all([sb.from("cats").select("*"),sb.from("models").select("*")]);if(c.error||m.error)return fail(c.error||m.error);cats=c.data;models=m.data;ready=true;render();if(staff)loadOrders()}
 function go(c,t,f){cat=c;tp=t||null;sf=f||null;F={sort:"az",av:"all"};render()}
 function up_(){if(sf)go(cat,tp);else if(tp)go(cat);else go(null)}
 function gt(i){go(cat,__t[i])}function gs(i){go(cat,tp,__s[i])}
 function render(){
  $("#bc").className=staff?"":"on";$("#bf").className=staff?"on":"";
  const app=$("#app");
- if(!ready){return}
+ bar();if(!ready)return;if(staff&&tab==="ped")return renderOrders();
  if(!cat){
   let h=`<h2 style="text-align:center;margin:6px 0 12px;color:var(--y)">Escolha uma categoria</h2><div class="grid cats">`;
   cats.sort((a,b)=>(a.ord||0)-(b.ord||0)).forEach((c,i)=>{h+=`<div class="cat c${i%4}" onclick="go('${c.id}')"><div class="face">${c.img?`<img src="${url(c.img)}">`:c.emoji||"😎"}</div>${staff?`<div class="x" onclick="event.stopPropagation()"><button class="btn s" onclick="catForm('${c.id}')">✎</button></div>`:""}<b>${esc(c.name)}</b><small>${esc(c.sub||"")}</small><span class="go">›</span></div>`});
@@ -106,21 +113,45 @@ function render(){
  h+=`<div class="bar"><select onchange="F.sort=this.value;render()">${[["az","A–Z"],["za","Z–A"],["new","Mais recentes"],["old","Mais antigos"]].map(([k,t])=>`<option value="${k}" ${F.sort===k?"selected":""}>Ordenar: ${t}</option>`).join("")}</select>${staff?`<select onchange="F.av=this.value;render()">${[["all","Todos"],["on","Disponíveis"],["off","Indisponíveis"]].map(([k,t])=>`<option value="${k}" ${F.av===k?"selected":""}>${t}</option>`).join("")}</select>`:""}${add}</div><div class="grid ph">${fh}${items.map(card).join("")}</div>`;
  if(!fh&&!items.length)h+=`<div class="empty">Nenhum modelo por aqui ainda.</div>`;
  app.innerHTML=h}
+const sizesOf=cid=>{const c=cats.find(x=>x.id===cid),a=(c?.sizes||"").split(",").map(x=>x.trim()).filter(Boolean);return a.length?a:["Único"]};
+const tot=o=>Object.values(o||{}).reduce((a,b)=>a+b,0),stx=o=>Object.entries(o||{}).map(([k,v])=>`${esc(k)}×${v}`).join(" · "),svC=()=>{try{localStorage.setItem("cart",JSON.stringify(cart))}catch(e){}};
+function bar(){const n=cart.reduce((a,i)=>a+tot(i.sizes),0),nn=orders.filter(o=>o.status!=="ok").length;
+ $("#cb").innerHTML=(!staff&&cart.length)?`<button class="cbtn" onclick="showCart()">🛍 Ver meu pedido · ${n} peça${n>1?"s":""}</button>`:"";
+ $("#tabs").innerHTML=staff?`<div class="seg" style="max-width:320px;margin:0 auto 6px"><button class="${tab==="fotos"?"on":""}" onclick="tab='fotos';render()">📷 Fotos</button><button class="${tab==="ped"?"on":""}" onclick="tab='ped';render();loadOrders()">🧾 Pedidos${nn?` (${nn})`:""}</button></div>`:""}
+function q(i,d){Q[i]=Math.max(0,Q[i]+d);$("#q"+i).textContent=Q[i]}
+function addCart(id){const m=models.find(x=>x.id===id),s={};sizesOf(m.cat).forEach((z,i)=>{if(Q[i]>0)s[z]=Q[i]});
+ cart=cart.filter(x=>x.mid!==id);if(Object.keys(s).length)cart.push({mid:id,name:m.name,photo:(m.photos||[])[0]||"",sizes:s});svC();close_();render()}
+function showCart(){modal(`<h2>🛍 Meu pedido</h2>${cart.map((i,k)=>`<div class="oi">${i.photo?`<img src="${url(i.photo)}">`:""}<div style="flex:1"><b>${esc(i.name)}</b><br>${stx(i.sizes)}</div><button class="btn s" onclick="rmC(${k})">✕</button></div>`).join("")||"<p>Pedido vazio.</p>"}<input type=text id=cu placeholder="Seu nome" value="${esc(ls("cn"))}"><input type=text id=cobs placeholder="Observação (opcional)"><div class="bar"><button class="btn p" id=cf>Confirmar pedido</button><button class="btn" onclick="close_()">Voltar</button></div>`);$("#cf").onclick=sendOrder}
+function rmC(k){cart.splice(k,1);svC();cart.length?showCart():close_();render()}
+async function sendOrder(){const cu=$("#cu").value.trim();if(!cu)return alert("Informe seu nome.");if(!cart.length)return;
+ try{localStorage.setItem("cn",cu)}catch(e){}
+ $("#cf").disabled=true;const {error}=await sb.from("orders").insert({id:"o"+Date.now()+Math.random().toString(36).slice(2,6),created:Date.now(),customer:cu,note:$("#cobs").value.trim(),status:"novo",items:cart});
+ if(error){$("#cf").disabled=false;return fail(error)}
+ cart=[];svC();modal(`<h2>✅ Pedido enviado!</h2><p>Recebemos seu pedido, ${esc(cu)}. Obrigado!</p><button class="btn p" onclick="close_();render()">OK</button>`)}
+async function loadOrders(){const {data,error}=await sb.from("orders").select("*").order("created",{ascending:false});
+ if(error){if(tab==="ped")$("#app").innerHTML='<div class="empty">Erro nos pedidos: '+esc(error.message)+'<br>Você rodou o supabase-update.sql?</div>';return}
+ orders=data;tab==="ped"?render():bar()}
+function renderOrders(){const l=orders.filter(o=>OF==="all"||(OF==="novo"?o.status!=="ok":o.status==="ok"));
+ $("#app").innerHTML=`<div class="bar"><select onchange="OF=this.value;render()">${[["novo","Pendentes"],["ok","Concluídos"],["all","Todos"]].map(([k,t])=>`<option value="${k}" ${OF===k?"selected":""}>${t}</option>`).join("")}</select><button class="btn s" onclick="loadOrders()">↻ Atualizar</button></div>`+(l.length?l.map(o=>{const n=(o.items||[]).reduce((a,i)=>a+tot(i.sizes),0);return `<div class="panel ${o.status==="ok"?"done":""}"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(o.customer)}</b><small>${new Date(Number(o.created)).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</small></div>${o.note?`<div><i>${esc(o.note)}</i></div>`:""}${(o.items||[]).map(i=>`<div class="oi">${i.photo?`<img src="${url(i.photo)}">`:""}<div><b>${esc(i.name)}</b><br>${stx(i.sizes)}</div></div>`).join("")}<div class="bar" style="margin:8px 0 0"><b>Total: ${n} peça${n>1?"s":""}</b><button class="btn s" onclick="setSt('${o.id}','${o.status==="ok"?"novo":"ok"}')">${o.status==="ok"?"Reabrir":"✓ Concluir"}</button><button class="btn s" style="background:#f55" onclick="delOrd('${o.id}')">Excluir</button></div></div>`}).join(""):`<div class="empty">Nenhum pedido aqui.</div>`)}
+async function setSt(id,st){const {error}=await sb.from("orders").update({status:st}).eq("id",id);if(error)return fail(error);loadOrders()}
+async function delOrd(id){if(!confirm("Excluir este pedido?"))return;const {error}=await sb.from("orders").delete().eq("id",id);if(error)return fail(error);loadOrders()}
 async function tog(id){const m=models.find(x=>x.id===id);const {error}=await sb.from("models").update({avail:!m.avail}).eq("id",id);if(error)return fail(error);m.avail=!m.avail;render()}
 function open_(id){const m=models.find(x=>x.id===id),p=m.photos||[];if(!p.length)return;
- $("#ov").innerHTML=`<div class="lb"><div class="top"><div>${esc(m.name)}<div style="font-size:12px;font-weight:400;opacity:.7">${esc([m.sub,m.style].filter(Boolean).join(" • "))}</div></div><button class="btn s" onclick="$('#ov').innerHTML=''" style="font-size:18px">✕</button></div>
+ const sz=sizesOf(m.cat),ex=cart.find(x=>x.mid===id);Q=sz.map(z=>ex?.sizes?.[z]||0);
+ const order=(!staff&&m.avail)?`<div class="ord"><b>Quantas peças?</b>${sz.map((z,i)=>`<div class="sz"><b>${esc(z)}</b><span><button onclick="q(${i},-1)">−</button><em id="q${i}">${Q[i]}</em><button onclick="q(${i},1)">+</button></span></div>`).join("")}<button class="btn" style="width:100%;margin-top:6px" onclick="addCart('${id}')">${ex?"Atualizar pedido":"Adicionar ao pedido"}</button></div>`:"";
+ $("#ov").innerHTML=`<div class="lb"><div class="top"><div>${esc(m.name)}<div style="font-size:12px;font-weight:400;opacity:.7">${esc([m.style,m.sub].filter(Boolean).join(" • "))}</div></div><button class="btn s" onclick="close_()" style="font-size:18px">✕</button></div>
  <div class="sl" id="sl">${p.map(x=>`<div><img src="${url(x)}"></div>`).join("")}</div>
  <div class="nav"><button onclick="sl(-1)">‹</button><button onclick="sl(1)">›</button></div><div class="dots" id="dt">1 / ${p.length}</div>
- ${staff?`<div class="bar" style="justify-content:center"><button class="btn s" onclick="modelForm(null,'${m.id}')">Editar / + fotos</button></div>`:""}</div>`;
+ ${staff?`<div class="bar" style="justify-content:center"><button class="btn s" onclick="modelForm(null,'${m.id}')">Editar / + fotos</button></div>`:""}${order}</div>`;
  const s=$("#sl");s.onscroll=()=>{$("#dt").textContent=(Math.round(s.scrollLeft/s.clientWidth)+1)+" / "+p.length}}
 function sl(d){const s=$("#sl");s.scrollBy({left:d*s.clientWidth,behavior:"smooth"})}
 function modal(inner){$("#ov").innerHTML=`<div class="modal"><div class="box">${inner}</div></div>`}
 function close_(){$("#ov").innerHTML=""}
 function catForm(id){const c=cats.find(x=>x.id===id)||{};
- modal(`<h2>${id?"Editar":"Nova"} categoria</h2><input type=text id=cn placeholder="Nome" value="${esc(c.name||"")}"><input type=text id=cs placeholder="Legenda (ex: G1, G2 e G3)" value="${esc(c.sub||"")}"><input type=text id=ce placeholder="Emoji (se não houver desenho)" value="${esc(c.emoji||"")}"><label>Desenho do bonequinho: <input type=file id=cf accept="image/*"></label>
+ modal(`<h2>${id?"Editar":"Nova"} categoria</h2><input type=text id=cn placeholder="Nome" value="${esc(c.name||"")}"><input type=text id=cs placeholder="Legenda (ex: G1, G2 e G3)" value="${esc(c.sub||"")}"><input type=text id=ce placeholder="Emoji (se não houver desenho)" value="${esc(c.emoji||"")}"><input type=text id=cz placeholder="Tamanhos separados por vírgula (ex: P, M, G, GG)" value="${esc(c.sizes||"")}"><label>Desenho do bonequinho: <input type=file id=cf accept="image/*"></label>
  <div class="bar"><button class="btn p" id=sv>Salvar</button><button class="btn" onclick="close_()">Cancelar</button>${id?`<button class="btn" style="background:#f55" onclick="delCat('${id}')">Excluir</button>`:""}</div>`);
  $("#sv").onclick=async()=>{try{$("#sv").textContent="Salvando…";let img=c.img||"";const f=$("#cf").files[0];if(f)img=await up(f);
-  const d={id:id||"c"+Date.now(),name:$("#cn").value.trim()||"Categoria",sub:$("#cs").value,emoji:$("#ce").value,img,ord:c.ord??Date.now()};
+  const d={id:id||"c"+Date.now(),name:$("#cn").value.trim()||"Categoria",sub:$("#cs").value,emoji:$("#ce").value,sizes:$("#cz").value,img,ord:c.ord??Date.now()};
   const {error}=await sb.from("cats").upsert(d);if(error)throw error;close_();load()}catch(e){fail(e);$("#sv").textContent="Salvar"}}}
 async function delCat(id){if(!confirm("Excluir categoria? Os modelos dela continuam salvos."))return;const {error}=await sb.from("cats").delete().eq("id",id);if(error)return fail(error);close_();load()}
 function modelForm(c,mid){const m=models.find(x=>x.id===mid),cc=m?m.cat:c||cat||"";
@@ -149,11 +180,11 @@ function login(){
  modal(`<h2>🔒 Acesso do funcionário</h2><input type=password id=pw placeholder="Senha-chave"><div class="bar"><button class="btn p" id=en>Entrar</button><button class="btn" onclick="close_()">Cancelar</button></div>`);
  const go_=async()=>{const {error}=await sb.auth.signInWithPassword({email:CONFIG.STAFF_EMAIL,password:$("#pw").value});if(error)return alert("Senha incorreta.");staff=true;close_();await load()};
  $("#en").onclick=go_;$("#pw").onkeydown=e=>{if(e.key==="Enter")go_()};$("#pw").focus()}
-$("#bc").onclick=()=>{staff=false;render()};
+$("#bc").onclick=()=>{staff=false;tab="fotos";render()};
 $("#bf").onclick=async()=>{if(staff)return;const {data}=await sb.auth.getSession();if(data.session){staff=true;await load()}else login()};
 (async()=>{
  if(!window.CONFIG||CONFIG.SUPABASE_URL.includes("COLE")){$("#app").innerHTML='<div class="empty">Configure o arquivo config.js (veja o README).</div>';return}
  sb=supabase.createClient(CONFIG.SUPABASE_URL,CONFIG.SUPABASE_ANON_KEY);
- await load();
+await load();setInterval(()=>{if(staff)loadOrders()},30000);
 })();
 </script></body></html>
