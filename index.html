@@ -90,14 +90,14 @@ function render(){
   let h=`<h2 style="text-align:center;margin:6px 0 12px;color:var(--y)">Escolha uma categoria</h2><div class="grid cats">`;
   cats.sort((a,b)=>(a.ord||0)-(b.ord||0)).forEach((c,i)=>{h+=`<div class="cat c${i%4}" onclick="go('${c.id}')"><div class="face">${c.img?`<img src="${url(c.img)}">`:c.emoji||"😎"}</div>${staff?`<div class="x" onclick="event.stopPropagation()"><button class="btn s" onclick="catForm('${c.id}')">✎</button></div>`:""}<b>${esc(c.name)}</b><small>${esc(c.sub||"")}</small><span class="go">›</span></div>`});
   h+="</div>";
-  if(staff)h+=`<div class="bar" style="margin-top:14px"><button class="btn p" onclick="catForm()">+ Categoria</button><button class="btn" onclick="modelForm()">⬆ Importar fotos em lote</button></div>`;
+  if(staff)h+=`<div class="bar" style="margin-top:14px"><button class="btn p" onclick="catForm()">+ Categoria</button><button class="btn" onclick="modelForm()">⬆ Várias fotos num modelo</button><button class="btn" onclick="soloForm()">📷 Várias fotos soltas</button></div>`;
   if(!cats.length)h+=`<div class="empty">Nenhuma categoria ainda.${staff?"":" Volte em breve!"}</div>`;
   app.innerHTML=h;return}
  const c=cats.find(x=>x.id===cat);if(!c){cat=null;return render()}
  const vis=models.filter(m=>m.cat===cat&&(staff||m.avail)),tk=m=>m.style||"_",tn=k=>k==="_"?"Outros":k,pt=(a,b)=>a.localeCompare(b,"pt");
  const card=m=>{const p=m.photos||[];return `<div class="card ${m.avail?"":"off"}" onclick="open_('${m.id}')">${staff?`<div class="chk ${m.avail?"on":""}" onclick="event.stopPropagation();tog('${m.id}')">${m.avail?"✓":""}</div>`:""}${p.length>1?`<span class="cnt">${p.length}</span>`:""}${p[0]?`<img loading="lazy" src="${url(p[0])}">`:`<img>`}<div class="n">${esc(m.name)}</div></div>`};
  let h=`<div class="crumb"><button onclick="up_()">‹</button><span>${[esc(c.name),tp==="*"?"Todos":tp?esc(tn(tp)):"",sf?esc(sf):""].filter(Boolean).join(" › ")}</span></div>`;
- const add=staff?`<button class="btn p" onclick="modelForm('${cat}')">+ Modelo / fotos</button>`:"";
+ const add=staff?`<button class="btn p" onclick="modelForm('${cat}')">+ Modelo / fotos</button><button class="btn" onclick="soloForm('${cat}')">📷 Fotos soltas</button>`:"";
  if(!tp){__t=[...new Set(vis.map(tk))].sort((a,b)=>pt(tn(a),tn(b)));
   h+=`<div class="bar">${add}</div><div class="grid tipos">`+__t.map((k,i)=>`<button class="tipo t${i%2}" onclick="gt(${i})">${esc(tn(k))}<small>${vis.filter(m=>tk(m)===k).length} fotos</small></button>`).join("")+`<button class="tipo t2" onclick="go(cat,'*')">Ver todos<small>${vis.length}</small></button></div>`;
   if(!vis.length)h+=`<div class="empty">Nenhum modelo por aqui ainda.</div>`;
@@ -175,6 +175,21 @@ function modelForm(c,mid){const m=models.find(x=>x.id===mid),cc=m?m.cat:c||cat||
   const eid=m?.id||$("#me")?.value,ex=models.find(x=>x.id===eid);
   const d={id:eid||"m"+Date.now(),name,cat:$("#mc").value,sub:$("#ms").value.trim(),style:$("#my").value.trim(),photos:[...(ex?.photos||[]),...ids],avail:ex?ex.avail:true,created:ex?.created||Date.now()};
   const {error}=await sb.from("models").upsert(d);if(error)throw error;close_();load()}catch(e){fail(e);$("#sv").disabled=false;$("#sv").textContent="Salvar tudo"}}}
+function soloForm(c){const cc=c||cat||"",co=cats.map(x=>`<option value="${x.id}" ${x.id===cc?"selected":""}>${esc(x.name)}</option>`).join("");
+ modal(`<h2>📷 Várias fotos soltas</h2><p style="margin:0;font-size:13px">Cada foto vira um modelo separado, todos na mesma categoria, modelo e subpasta.</p>
+ <label>Categoria <select id=mc>${co}</select></label>
+ <input type=text id=my list=dty placeholder="Modelo: Marca, Anime, Rock…" value="${esc(tp&&tp!=="*"&&tp!=="_"?tp:"")}">
+ <input type=text id=ms list=dsb placeholder="Subpasta (opcional)" value="${esc(sf||"")}"><datalist id=dty></datalist><datalist id=dsb></datalist>
+ <label>Fotos: <input type=file id=mf accept="image/*" multiple></label><div id=pv></div>
+ <div class="bar"><button class="btn p" id=sv>Salvar tudo</button><button class="btn" onclick="close_()">Cancelar</button></div>`);
+ const dl=()=>{const ms=models.filter(x=>x.cat===$("#mc").value),o=v=>`<option value="${esc(v)}">`;$("#dty").innerHTML=[...new Set(ms.map(x=>x.style).filter(Boolean))].map(o).join("");$("#dsb").innerHTML=[...new Set(ms.filter(x=>!$("#my").value||x.style===$("#my").value).map(x=>x.sub).filter(Boolean))].map(o).join("")};
+ dl();$("#mc").onchange=dl;$("#my").oninput=dl;
+ $("#mf").onchange=()=>{$("#pv").innerHTML="";[...$("#mf").files].forEach(f=>{const d=document.createElement("div");d.className="oi";d.innerHTML=`<img src="${URL.createObjectURL(f)}"><input type=text class="sn" style="flex:1" placeholder="Nome do modelo" value="${esc(f.name.replace(/\.[^.]+$/,"").replace(/[_-]+/g," ").trim())}">`;$("#pv").appendChild(d)})};
+ $("#sv").onclick=async()=>{const fs=[...$("#mf").files];if(!fs.length)return alert("Escolha as fotos.");
+  const names=[...document.querySelectorAll(".sn")].map(x=>x.value.trim());
+  try{$("#sv").disabled=true;const rows=[],t=Date.now();
+  for(let i=0;i<fs.length;i++){$("#sv").textContent=`Enviando ${i+1}/${fs.length}…`;const p=await up(fs[i]);rows.push({id:"m"+t+"_"+i+Math.random().toString(36).slice(2,5),name:names[i]||"Sem nome",cat:$("#mc").value,sub:$("#ms").value.trim(),style:$("#my").value.trim(),photos:[p],avail:true,created:t+i})}
+  const {error}=await sb.from("models").upsert(rows);if(error)throw error;close_();load()}catch(e){fail(e);$("#sv").disabled=false;$("#sv").textContent="Salvar tudo"}}}
 async function rmP(mid,i){const m=models.find(x=>x.id===mid),p=[...m.photos],[gone]=p.splice(i,1);const {error}=await sb.from("models").update({photos:p}).eq("id",mid);if(error)return fail(error);m.photos=p;sb.storage.from("fotos").remove([gone]);modelForm(null,mid)}
 async function delM(id){if(!confirm("Excluir este modelo e suas fotos?"))return;const m=models.find(x=>x.id===id);const {error}=await sb.from("models").delete().eq("id",id);if(error)return fail(error);if(m?.photos?.length)sb.storage.from("fotos").remove(m.photos);close_();load()}
 function login(){
